@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>Like-Minded Folks MMF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -28,6 +30,14 @@ button{font:inherit;cursor:pointer;color:#fff}
 nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0));max-width:536px;margin:0 auto;display:flex;padding:6px;border-radius:22px;background:rgba(10,24,34,.7);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
 nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;font-size:13px;color:var(--t2)}nav button.on{background:rgba(110,231,183,.2);color:#fff}
 #toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:14px;background:rgba(10,24,34,.95);border:1px solid rgba(255,255,255,.3);display:none;z-index:9;font-size:14px}
+.stm{--g:#22b768;background:#151925;border:1px solid rgba(255,255,255,.1);border-radius:22px;overflow:hidden;font-family:'Space Grotesk',-apple-system,'Segoe UI',Roboto,sans-serif}
+.stm .m{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}.stm .mut{color:#8089a0;font-size:11px;letter-spacing:.02em}.stm .gr{color:var(--g)}
+.stm .sh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}.stm .brand{color:var(--g);font-size:15px}.stm .ttl{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.stm .mc{display:flex;gap:14px;align-items:center;margin:16px;padding:16px;border-radius:16px;background:#0f3322;border:1px solid rgba(34,183,104,.35)}.stm .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:26px}.stm .nm{font-size:22px;font-weight:700}
+.stm .kp{display:grid;grid-template-columns:repeat(3,1fr);margin:0 16px 8px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:#1b2030}.stm .kp>div{padding:14px 6px;text-align:center;display:flex;flex-direction:column;gap:2px;border-right:1px solid rgba(255,255,255,.08)}.stm .kp>div:last-child{border:0}.stm .kp b{font-size:15px;margin-top:4px}
+.stm .lbl{padding:14px 16px 8px;font-weight:600}.stm table{width:100%;border-collapse:collapse;min-width:420px}.stm th{background:#1d2234;color:#8089a0;font-size:10px;font-weight:600;letter-spacing:.04em;text-align:right;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.12)}.stm th:first-child,.stm td.mo{text-align:left}
+.stm td{padding:12px 10px;text-align:right;font-size:12px;color:#9aa3b8}.stm td.mo{font-family:inherit;font-size:14px;font-weight:700;color:#fff}.stm td.cl{color:#fff;font-weight:600}.stm td.out{color:#fca5a5}.stm tbody tr:nth-child(odd){background:#1b2030}
+.stm tbody tr.cur{background:#0f3322}.stm tbody tr.cur td.mo{color:var(--g)}.stm tbody tr.cur td.cl{color:var(--g)}.stm tfoot td{border-top:1px solid rgba(255,255,255,.14);background:#1d2234;font-weight:600}
 </style>
 </head>
 <body>
@@ -103,7 +113,23 @@ const views = {
     ${r ? `<div class="card"><h2>Withdrawal request</h2><span class="pill">Pending</span> <b>${kes(r.amount)}</b><div class="sub" style="margin-top:6px">You’d have ${kes(bal() - r.amount)} left once it’s paid out. Your balance changes only after the treasurer confirms.</div></div>` : ''}`;
   },
   statement() {
-    return `<div class="card"><h2>My statement</h2>${S.st.length ? S.st.map(x => `<div class="row"><div><div>${esc(x.note || x.kind)}</div><div class="sub">${day(x.effective_on)}${x.reference ? ' · ' + esc(x.reference) : ''}</div></div><div style="text-align:right"><b class="${x.amount < 0 ? 'neg' : 'pos'}">${x.amount < 0 ? '−' : '+'}${kes(Math.abs(x.amount))}</b><div class="sub">${kes(x.running_balance)}</div></div></div>`).join('') : '<div class="sub">No entries yet.</div>'}</div>`;
+    const cyc = S.cyc, me = S.me, y = +cyc.starts_on.slice(0, 4), sm = +cyc.starts_on.slice(5, 7) - 1, now = new Date();
+    const last = now < new Date(cyc.starts_on) ? sm : (now > new Date(cyc.ends_on) ? 11 : now.getMonth());
+    const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const n0 = v => v ? Math.round(v).toLocaleString('en-US') : '–', n2 = v => v ? Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '–';
+    const M = []; let run = 0;
+    for (let i = sm; i <= Math.max(sm, last); i++) {
+      const k = y + '-' + String(i + 1).padStart(2, '0'), o = {i, open: run, top: 0, out: 0, int: 0};
+      S.st.filter(x => x.effective_on.slice(0, 7) === k).forEach(x => { const a = +x.amount; if (x.kind === 'carry_over') o.open += a; else if (x.kind === 'interest') o.int += a; else if (a < 0) o.out -= a; else o.top += a; });
+      o.close = o.open + o.top - o.out + o.int; run = o.close; M.push(o);
+    }
+    const T = {top: sum(M, o => o.top), out: sum(M, o => o.out), int: sum(M, o => o.int)}, wd = T.out > 0, cur = M.length - 1;
+    const tr = (o, k) => `<tr class="${k === cur ? 'cur' : ''}"><td class="mo">${MN[o.i]}</td><td class="m">${n2(o.open)}</td><td class="m">${n0(o.top)}</td>${wd ? `<td class="m out">${n0(o.out)}</td>` : ''}<td class="m gr">${n2(o.int)}</td><td class="m cl">${n2(o.close)}</td></tr>`;
+    return `<div class="stm"><div class="sh"><div><b class="brand">Like-Minded Folks</b><div class="mut">MMF · ETICA UNIT TRUST</div></div><div style="text-align:right"><div class="ttl">Member Statement</div><div class="mut">Year to Date · ${MN[sm].slice(0, 3)} – ${MN[M[cur].i]} ${y}</div></div></div>
+    <div class="mc"><div class="ic">${esc(me.icon || me.alias[0])}</div><div><div class="nm">${esc(me.alias)}</div><div class="mut m">Ref 308398M · Etica MMF · ${y}</div></div></div>
+    <div class="kp"><div><span class="mut">YTD DEPOSITS</span><span class="mut">KES</span><b class="m">${Math.round(T.top).toLocaleString('en-US')}</b></div><div><span class="mut">YTD INTEREST</span><span class="mut">KES</span><b class="m gr">${n2(T.int)}</b></div><div><span class="mut">CURRENT BALANCE</span><span class="mut">KES</span><b class="m gr">${n2(run)}</b></div></div>
+    <div class="mut lbl">MONTHLY BREAKDOWN</div><div style="overflow-x:auto"><table><thead><tr><th>MONTH</th><th>OPENING BAL</th><th>TOP-UPS</th>${wd ? '<th>WITHDRAWN</th>' : ''}<th>INTEREST</th><th>CLOSING BAL</th></tr></thead><tbody>${M.map(tr).join('')}</tbody>
+    <tfoot><tr><td class="mo">Total ${y}</td><td class="m">–</td><td class="m">${n0(T.top)}</td>${wd ? `<td class="m out">${n0(T.out)}</td>` : ''}<td class="m gr">${n2(T.int)}</td><td class="m cl gr">${n2(run)}</td></tr></tfoot></table></div></div>`;
   },
   group() {
     return `<div class="card"><h2>Group · ${kes(sum(S.grp, x => +x.balance))}</h2>${S.grp.map(x => `<div class="row"><span>${esc(x.alias)}${x.alias === S.me.alias ? ' <span class="pill">you</span>' : ''}</span><span><b>${kes(x.balance)}</b><span class="sub"> · +${kes(x.interest)}</span></span></div>`).join('')}</div>`;
