@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Like-Minded Folks MMF</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ac:#6ee7b7;--t1:#fff;--t2:rgba(226,244,240,.78);--t3:rgba(200,230,224,.55);--bad:#fca5a5;color-scheme:dark}
+html,body{min-height:100%}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:var(--t1);
+ background:radial-gradient(90% 45% at 100% 0%,rgba(16,185,129,.38),transparent 62%),radial-gradient(80% 40% at 0% 45%,rgba(14,116,144,.3),transparent 65%),#060d14;background-attachment:fixed;
+ padding:env(safe-area-inset-top,0) 0 calc(84px + env(safe-area-inset-bottom,0))}
+main{max-width:560px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.17);border-radius:24px;padding:18px;backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 12px 36px rgba(0,0,0,.38)}
+h1{font-size:22px;font-weight:650}h2{font-size:13px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.03em;margin-bottom:10px}
+.big{font-size:38px;font-weight:700;letter-spacing:-.02em;background:linear-gradient(90deg,#fff 10%,#6ee7b7 90%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}.row:last-child{border:0}
+.sub{color:var(--t3);font-size:13px}.pos{color:var(--ac)}.neg{color:var(--bad)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;background:rgba(110,231,183,.18);border:1px solid rgba(110,231,183,.4)}
+input,select{width:100%;padding:12px 14px;margin:5px 0 10px;border-radius:14px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#fff;font:inherit}
+input::placeholder{color:rgba(255,255,255,.6)}label{font-size:13px;color:var(--t2)}
+button{font:inherit;cursor:pointer;color:#fff}
+.btn{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(110,231,183,.45);background:linear-gradient(135deg,rgba(16,185,129,.6),rgba(5,150,105,.35));font-weight:600}
+.btn.ghost{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);margin-top:8px}
+nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0));max-width:536px;margin:0 auto;display:flex;padding:6px;border-radius:22px;background:rgba(10,24,34,.7);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;font-size:13px;color:var(--t2)}nav button.on{background:rgba(110,231,183,.2);color:#fff}
+#toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:14px;background:rgba(10,24,34,.95);border:1px solid rgba(255,255,255,.3);display:none;z-index:9;font-size:14px}
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+<main id="app"><div class="card">Loading…</div></main>
+<nav id="nav" hidden></nav>
+<script>
+// ── Paste your two values from Supabase > Project Settings > API (anon key only, never service_role) ──
+const SUPABASE_URL = 'https://ornpgjrlakjqctifzggl.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybnBnanJsYWtqcWN0aWZ6Z2dsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjAxNzEsImV4cCI6MjExMTQzNjE3MX0.n_NI0YxLx3j5C7Uu6oVIILialCx55bIacEqDnzODjjc';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = s => document.querySelector(s);
+const kes = n => 'KES ' + Number(n || 0).toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+const day = d => new Date(d + 'T00:00:00').toLocaleDateString('en-KE', {day: '2-digit', month: 'short', year: 'numeric'});
+let S = {tab: 'home'};
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 4000); }
+const ok = async (p, msg) => { const {error} = await p; if (error) { toast(error.message); return false; } if (msg) toast(msg); return true; };
+
+// ── Sign-in and joining ──
+function loginScreen() {
+  $('#nav').hidden = true;
+  $('#app').innerHTML = `<div class="card"><h1>Like-Minded Folks</h1><p class="sub" style="margin:6px 0 14px">Sign in with your email. We’ll send you a link, so there’s no password to remember.</p>
+  <label>Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn" id="go">Email me a sign-in link</button></div>`;
+  $('#go').onclick = async () => {
+    const email = $('#em').value.trim(); if (!email) return;
+    if (await ok(sb.auth.signInWithOtp({email, options: {emailRedirectTo: location.href.split('#')[0]}}))) $('#app').innerHTML = '<div class="card"><h1>Check your email</h1><p class="sub">Open the link we sent to ' + esc(email) + ' on this device.</p></div>';
+  };
+}
+function claimScreen() {
+  $('#nav').hidden = true;
+  $('#app').innerHTML = `<div class="card"><h1>Welcome</h1><p class="sub" style="margin:6px 0 14px">Enter the invite code your treasurer gave you to link your account.</p>
+  <label>Invite code</label><input id="ic" autocapitalize="off" placeholder="e.g. 3fa9c1d2b7"><button class="btn" id="go">Join the group</button><button class="btn ghost" id="so">Sign out</button></div>`;
+  $('#go').onclick = async () => { if (await ok(sb.rpc('claim_invite', {p_code: $('#ic').value.trim()}), 'Linked!')) load(); };
+  $('#so').onclick = () => sb.auth.signOut();
+}
+
+// ── Data ──
+async function load() {
+  const {data: {user}} = await sb.auth.getUser(); if (!user) return loginScreen();
+  const {data: me} = await sb.from('members').select('*').eq('user_id', user.id).maybeSingle();
+  if (!me) return claimScreen();
+  const {data: cyc} = await sb.from('cycles').select('*').eq('status', 'active').order('starts_on', {ascending: false}).limit(1).maybeSingle();
+  if (!cyc) { $('#app').innerHTML = '<div class="card">No active saving cycle yet.</div>'; return; }
+  S.me = me; S.cyc = cyc; await refresh(); render();
+}
+async function refresh() {
+  const {me, cyc} = S, staff = me.role !== 'member';
+  const q = [
+    sb.from('statement').select('*').eq('cycle_id', cyc.id).eq('member_id', me.id).order('effective_on', {ascending: false}).order('created_at', {ascending: false}),
+    sb.from('group_summary').select('*').eq('cycle_id', cyc.id).order('balance', {ascending: false}),
+    sb.from('withdrawal_requests').select('*').eq('cycle_id', cyc.id).eq('member_id', me.id).order('created_at', {ascending: false}).limit(1)];
+  if (staff) {
+    q.push(sb.from('members').select('id,alias,full_name').eq('group_id', me.group_id).eq('active', true).order('alias'));
+    q.push(sb.from('withdrawal_requests').select('*').eq('cycle_id', cyc.id).in('status', ['pending', 'approved']).order('created_at'));
+  }
+  const r = await Promise.all(q);
+  S.st = r[0].data || []; S.grp = r[1].data || []; S.req = (r[2].data || [])[0] || null; S.mem = r[3]?.data || []; S.open = r[4]?.data || [];
+}
+const bal = () => sum(S.st, x => +x.amount);
+const winOpen = () => { const c = S.cyc, n = Date.now(); return c.withdrawal_opens && n >= +new Date(c.withdrawal_opens) && n <= +new Date(c.withdrawal_closes); };
+
+// ── Screens ──
+const views = {
+  home() {
+    const c = sum(S.st, x => x.kind === 'contribution' ? +x.amount : 0), i = sum(S.st, x => x.kind === 'interest' ? +x.amount : 0), w = -sum(S.st, x => x.kind === 'withdrawal' ? +x.amount : 0);
+    const r = S.req && ['pending', 'approved'].includes(S.req.status) ? S.req : null;
+    return `<div class="card"><h2>${esc(S.me.alias)} · ${esc(S.cyc.name)}</h2><div class="big">${kes(bal())}</div><div class="sub">Current balance</div></div>
+    <div class="card"><div class="row"><span>Contributed</span><b>${kes(c)}</b></div><div class="row"><span>Interest earned</span><b class="pos">${kes(i)}</b></div><div class="row"><span>Withdrawn</span><b>${kes(w)}</b></div></div>
+    ${r ? `<div class="card"><h2>Withdrawal request</h2><span class="pill">Pending</span> <b>${kes(r.amount)}</b><div class="sub" style="margin-top:6px">You’d have ${kes(bal() - r.amount)} left once it’s paid out. Your balance changes only after the treasurer confirms.</div></div>` : ''}`;
+  },
+  statement() {
+    return `<div class="card"><h2>My statement</h2>${S.st.length ? S.st.map(x => `<div class="row"><div><div>${esc(x.note || x.kind)}</div><div class="sub">${day(x.effective_on)}${x.reference ? ' · ' + esc(x.reference) : ''}</div></div><div style="text-align:right"><b class="${x.amount < 0 ? 'neg' : 'pos'}">${x.amount < 0 ? '−' : '+'}${kes(Math.abs(x.amount))}</b><div class="sub">${kes(x.running_balance)}</div></div></div>`).join('') : '<div class="sub">No entries yet.</div>'}</div>`;
+  },
+  group() {
+    return `<div class="card"><h2>Group · ${kes(sum(S.grp, x => +x.balance))}</h2>${S.grp.map(x => `<div class="row"><span>${esc(x.alias)}${x.alias === S.me.alias ? ' <span class="pill">you</span>' : ''}</span><span><b>${kes(x.balance)}</b><span class="sub"> · +${kes(x.interest)}</span></span></div>`).join('')}</div>`;
+  },
+  withdraw() {
+    const r = S.req && ['pending', 'approved'].includes(S.req.status) ? S.req : null;
+    if (S.req && S.req.status === 'paid') return `<div class="card"><h2>Withdrawal</h2><span class="pill">Paid</span> <b>${kes(S.req.amount)}</b></div>`;
+    if (!winOpen()) return `<div class="card"><h2>Withdrawal</h2><div class="sub">The withdrawal window is closed. ${S.cyc.withdrawal_opens ? 'It runs ' + day(S.cyc.withdrawal_opens.slice(0, 10)) + ' to ' + day(S.cyc.withdrawal_closes.slice(0, 10)) + '.' : ''}</div></div>`;
+    return `<div class="card"><h2>Request a withdrawal</h2>${r ? `<div class="sub" style="margin-bottom:10px">Current request: <b>${kes(r.amount)}</b>. Submit again to change it, or cancel it.</div>` : ''}
+    <label>Amount (max ${kes(bal())})</label><input id="wa" type="number" inputmode="decimal" min="1" step="0.01" placeholder="0.00">
+    <label>M-Pesa name</label><input id="wn" value="${esc(r?.payout_name || S.me.full_name)}"><label>M-Pesa phone</label><input id="wp" type="tel" value="${esc(r?.payout_phone || S.me.phone || '')}">
+    <button class="btn" id="ws">${r ? 'Update request' : 'Submit request'}</button>${r ? '<button class="btn ghost" id="wc">Cancel my request</button>' : ''}</div>`;
+  },
+  staff() {
+    const mo = S.mem.map(m => `<option value="${m.id}">${esc(m.alias)} · ${esc(m.full_name)}</option>`).join('');
+    const al = id => esc(S.mem.find(m => m.id === id)?.alias || '');
+    return `<div class="card"><h2>Pending withdrawals</h2>${S.open.length ? S.open.map(r => `<div class="row"><div><b>${al(r.member_id)}</b> · ${kes(r.amount)}<div class="sub">${esc(r.payout_name)} · ${esc(r.payout_phone)}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-pay="${r.id}">Paid</button></div>`).join('') : '<div class="sub">None pending.</div>'}</div>
+    <div class="card"><h2>Record a contribution</h2><label>Member</label><select id="cm">${mo}</select><label>Amount</label><input id="ca" type="number" inputmode="decimal" step="0.01"><label>Date</label><input id="cd" type="date" value="${new Date().toISOString().slice(0, 10)}"><label>M-Pesa reference</label><input id="cr"><button class="btn" id="cs">Save contribution</button></div>
+    <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>
+    <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel"><button class="btn" id="ns">Create and show invite code</button></div>`;
+  }
+};
+function render() {
+  const tabs = [['home', 'Home'], ['statement', 'Statement'], ['group', 'Group'], ['withdraw', 'Withdraw']];
+  if (S.me.role !== 'member') tabs.push(['staff', 'Treasurer']);
+  const nav = $('#nav'); nav.hidden = false;
+  nav.innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
+  nav.querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+  $('#app').innerHTML = views[S.tab]() + '<button class="btn ghost" id="so">Sign out</button>';
+  $('#so').onclick = () => sb.auth.signOut();
+  wire();
+}
+const again = async () => { await refresh(); render(); };
+function wire() {
+  const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
+  on('ws', async () => { if (await ok(sb.rpc('request_withdrawal', {p_cycle: S.cyc.id, p_amount: +$('#wa').value, p_phone: $('#wp').value.trim(), p_name: $('#wn').value.trim()}), 'Request saved')) again(); });
+  on('wc', async () => { if (await ok(sb.rpc('cancel_withdrawal', {p_cycle: S.cyc.id}), 'Request cancelled')) again(); });
+  on('cs', async () => { if (await ok(sb.from('ledger_entries').insert({cycle_id: S.cyc.id, member_id: $('#cm').value, kind: 'contribution', amount: +$('#ca').value, effective_on: $('#cd').value, reference: $('#cr').value.trim() || null, note: 'Contribution'}), 'Contribution saved')) again(); });
+  on('is', async () => { const m = $('#im').value; if (m && await ok(sb.rpc('allocate_interest', {p_cycle: S.cyc.id, p_month: m + '-01', p_total: +$('#it').value}), 'Interest shared')) again(); });
+  on('ns', async () => {
+    const {data, error} = await sb.from('members').insert({group_id: S.me.group_id, alias: $('#na').value.trim(), full_name: $('#nf').value.trim(), phone: $('#np').value.trim() || null}).select('invite_code').single();
+    if (error) return toast(error.message);
+    prompt('Give this invite code to the member:', data.invite_code); again();
+  });
+  document.querySelectorAll('[data-pay]').forEach(b => b.onclick = async () => {
+    const ref = prompt('M-Pesa reference for the payout:'); if (ref === null) return;
+    if (await ok(sb.rpc('confirm_withdrawal', {p_request: b.dataset.pay, p_paid_on: new Date().toISOString().slice(0, 10), p_reference: ref}), 'Marked as paid')) again();
+  });
+}
+
+sb.auth.onAuthStateChange((e, s) => { if (e === 'SIGNED_OUT') loginScreen(); else if (s) load(); });
+sb.auth.getSession().then(({data}) => { if (!data.session) loginScreen(); });
+</script>
+</body>
+</html>
