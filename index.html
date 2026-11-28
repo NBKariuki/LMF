@@ -62,7 +62,7 @@ function loginScreen() {
 }
 function claimScreen() {
   $('#nav').hidden = true;
-  $('#app').innerHTML = `<div class="card"><h1>Welcome</h1><p class="sub" style="margin:6px 0 14px">Enter the invite code your treasurer gave you to link your account.</p>
+  $('#app').innerHTML = `<div class="card"><h1>Welcome</h1><p class="sub" style="margin:6px 0 14px">Enter the invite code your admin gave you to link your account.</p>
   <label>Invite code</label><input id="ic" autocapitalize="off" placeholder="e.g. 3fa9c1d2b7"><button class="btn" id="go">Join the group</button><button class="btn ghost" id="so">Sign out</button></div>`;
   $('#go').onclick = async () => { if (await ok(sb.rpc('claim_invite', {p_code: $('#ic').value.trim()}), 'Linked!')) load(); };
   $('#so').onclick = () => sb.auth.signOut();
@@ -128,7 +128,7 @@ const views = {
 };
 function render() {
   const tabs = [['home', 'Home'], ['statement', 'Statement'], ['group', 'Group'], ['withdraw', 'Withdraw']];
-  if (S.me.role !== 'member') tabs.push(['staff', 'Treasurer']);
+  if (S.me.role !== 'member') tabs.push(['staff', 'Admin']);
   const nav = $('#nav'); nav.hidden = false;
   nav.innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
   nav.querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
