@@ -66,7 +66,7 @@ const ok = async (p, msg) => { const {error} = await p; if (error) { toast(error
 // ── Sign-in and joining ──
 async function call(body) {
   const {data, error} = await sb.functions.invoke('member-auth', {body});
-  if (error) { let m = 'Something went wrong'; try { m = (await error.context.json()).error || m; } catch (e) {} return {error: m}; }
+  if (error) { let m = error.message || 'Something went wrong'; try { const r = error.context, j = await r.json(); m = (j.error || j.message || m) + ' (code ' + r.status + ')'; } catch (e) {} return {error: m}; }
   return data;
 }
 const takeSession = r => sb.auth.setSession({access_token: r.session.access_token, refresh_token: r.session.refresh_token});
@@ -101,9 +101,7 @@ function emailScreen() {
 }
 function claimScreen() {
   $('#nav').hidden = true;
-  $('#app').innerHTML = `<div class="card"><h1>Welcome</h1><p class="sub" style="margin:6px 0 14px">Enter the invite code your admin gave you to link your account.</p>
-  <label>Invite code</label><input id="ic" autocapitalize="off" placeholder="e.g. 3fa9c1d2b7"><button class="btn" id="go">Join the group</button><button class="btn ghost" id="so">Sign out</button></div>`;
-  $('#go').onclick = async () => { if (await ok(sb.rpc('claim_invite', {p_code: $('#ic').value.trim()}), 'Linked!')) load(); };
+  $('#app').innerHTML = `<div class="card"><h1>No access yet</h1><p class="sub" style="margin:6px 0 14px">This email isn’t linked to a member account. If you’re a member, sign in with your alias and PIN instead.</p><button class="btn" id="so">Back to sign-in</button></div>`;
   $('#so').onclick = () => sb.auth.signOut();
 }
 
@@ -180,7 +178,7 @@ const views = {
     <div class="card"><h2>Record a contribution</h2><label>Member</label><select id="cm">${mo}</select><label>Amount</label><input id="ca" type="number" inputmode="decimal" step="0.01"><label>Date</label><input id="cd" type="date" value="${new Date().toISOString().slice(0, 10)}"><label>M-Pesa reference</label><input id="cr"><button class="btn" id="cs">Save contribution</button></div>
     <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>
     <div class="card"><h2>Members</h2>${S.mem.map(m => { const a = S.acc.find(x => x.member_id === m.id) || {}; const lbl = a.locked ? '<span class="pill bad">Locked</span>' : a.has_pin ? '<span class="pill">Active</span>' : a.code_pending ? '<span class="pill warn">Code pending</span>' : '<span class="pill mutp">Not invited</span>'; const live = a.has_pin || a.locked || a.code_pending;
-      return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div>`; }).join('')}</div>
+      return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost" style="width:auto;padding:8px 12px;margin:0" data-edit="${m.id}">Edit</button><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div></div>`; }).join('')}</div>
     <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel" inputmode="tel"><button class="btn" id="ns">Create member and get code</button></div>`;
   }
 };
@@ -213,6 +211,18 @@ function wire() {
     const phone = $('#np').value.trim(), alias = $('#na').value.trim(); if (!alias || !phone) return toast('Alias and phone are required');
     const {data, error} = await sb.from('members').insert({group_id: S.me.group_id, alias, full_name: $('#nf').value.trim() || alias, phone}).select('id').single();
     if (error) return toast(error.message); issue(data.id, alias, $('#nf').value.trim() || alias);
+  });
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    const m = S.mem.find(x => x.id === b.dataset.edit), close = () => { $('#ov').hidden = true; $('#ov').innerHTML = ''; };
+    $('#ov').innerHTML = `<div class="card" style="max-width:420px;width:100%"><h2>Edit ${esc(m.alias)}</h2><label>Alias</label><input id="ea" value="${esc(m.alias)}"><label>Full name</label><input id="en" value="${esc(m.full_name)}"><label>Phone</label><input id="ep" type="tel" inputmode="tel" value="${esc(m.phone || '')}">
+    <p class="sub" style="margin:0 0 10px">If you change the alias, the member signs in with the new one. Their PIN and balance stay the same.</p><button class="btn" id="es">Save</button><button class="btn ghost" id="ex">Cancel</button></div>`;
+    $('#ov').hidden = false; $('#ex').onclick = close;
+    $('#es').onclick = async () => {
+      const al = $('#ea').value.trim(), nm = $('#en').value.trim(), ph = $('#ep').value.trim(); if (!al || !nm) return toast('Alias and name are required');
+      const {error} = await sb.from('members').update({alias: al, full_name: nm, phone: ph || null}).eq('id', m.id);
+      if (error) return toast(error.code === '23505' ? 'That alias is already taken' : error.message);
+      toast('Saved'); close(); again();
+    };
   });
   document.querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
     const m = S.mem.find(x => x.id === b.dataset.issue);
