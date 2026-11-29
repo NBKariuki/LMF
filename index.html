@@ -38,10 +38,13 @@ nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;f
 .stm .lbl{padding:14px 16px 8px;font-weight:600}.stm table{width:100%;border-collapse:collapse;min-width:420px}.stm th{background:#1d2234;color:#8089a0;font-size:10px;font-weight:600;letter-spacing:.04em;text-align:right;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.12)}.stm th:first-child,.stm td.mo{text-align:left}
 .stm td{padding:12px 10px;text-align:right;font-size:12px;color:#9aa3b8}.stm td.mo{font-family:inherit;font-size:14px;font-weight:700;color:#fff}.stm td.cl{color:#fff;font-weight:600}.stm td.out{color:#fca5a5}.stm tbody tr:nth-child(odd){background:#1b2030}
 .stm tbody tr.cur{background:#0f3322}.stm tbody tr.cur td.mo{color:var(--g)}.stm tbody tr.cur td.cl{color:var(--g)}.stm tfoot td{border-top:1px solid rgba(255,255,255,.14);background:#1d2234;font-weight:600}
+#ov{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,10,16,.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}#ov[hidden]{display:none}
+.pill.bad{background:rgba(252,165,165,.18);border-color:rgba(252,165,165,.5);color:#fecaca}.pill.warn{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.5);color:#fde68a}.pill.mutp{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--t2)}
 </style>
 </head>
 <body>
 <div id="toast" role="status"></div>
+<div id="ov" hidden></div>
 <main id="app"><div class="card">Loading…</div></main>
 <nav id="nav" hidden></nav>
 <script>
@@ -61,10 +64,36 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 
 const ok = async (p, msg) => { const {error} = await p; if (error) { toast(error.message); return false; } if (msg) toast(msg); return true; };
 
 // ── Sign-in and joining ──
+async function call(body) {
+  const {data, error} = await sb.functions.invoke('member-auth', {body});
+  if (error) { let m = 'Something went wrong'; try { m = (await error.context.json()).error || m; } catch (e) {} return {error: m}; }
+  return data;
+}
+const takeSession = r => sb.auth.setSession({access_token: r.session.access_token, refresh_token: r.session.refresh_token});
 function loginScreen() {
   $('#nav').hidden = true;
-  $('#app').innerHTML = `<div class="card"><h1>Like-Minded Folks</h1><p class="sub" style="margin:6px 0 14px">Sign in with your email. We’ll send you a link, so there’s no password to remember.</p>
-  <label>Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn" id="go">Email me a sign-in link</button></div>`;
+  $('#app').innerHTML = `<div class="card"><h1>Like-Minded Folks</h1><p class="sub" style="margin:6px 0 14px">Sign in with your alias and PIN.</p>
+  <label>Alias</label><input id="la" autocomplete="username"><label>PIN</label><input id="lp" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="4 digits">
+  <button class="btn" id="go">Sign in</button><button class="btn ghost" id="fa">First time here? Activate with your code</button><button class="btn ghost" id="em">Admin: sign in by email</button></div>`;
+  $('#go').onclick = async () => { const b = $('#go'); b.disabled = true; const r = await call({action: 'login', alias: $('#la').value.trim(), pin: $('#lp').value}); b.disabled = false; if (r.error) return toast(r.error); await takeSession(r); };
+  $('#fa').onclick = activateScreen; $('#em').onclick = emailScreen;
+}
+function activateScreen() {
+  $('#app').innerHTML = `<div class="card"><h1>Activate your account</h1><p class="sub" style="margin:6px 0 14px">Enter the details your admin gave you, then choose a 4-digit PIN.</p>
+  <label>Alias</label><input id="aa"><label>Phone number</label><input id="ap" type="tel" inputmode="tel"><label>One-time code</label><input id="ac" autocapitalize="characters" autocomplete="off">
+  <label>Choose a PIN</label><input id="a1" type="password" inputmode="numeric" maxlength="4"><label>Repeat the PIN</label><input id="a2" type="password" inputmode="numeric" maxlength="4">
+  <button class="btn" id="go">Activate and sign in</button><button class="btn ghost" id="bk">Back</button></div>`;
+  $('#bk').onclick = loginScreen;
+  $('#go').onclick = async () => {
+    if ($('#a1').value !== $('#a2').value) return toast('The two PINs do not match');
+    const b = $('#go'); b.disabled = true; const r = await call({action: 'activate', alias: $('#aa').value.trim(), phone: $('#ap').value.trim(), code: $('#ac').value.trim(), pin: $('#a1').value}); b.disabled = false;
+    if (r.error) return toast(r.error); await takeSession(r);
+  };
+}
+function emailScreen() {
+  $('#app').innerHTML = `<div class="card"><h1>Admin sign-in</h1><p class="sub" style="margin:6px 0 14px">We’ll email you a sign-in link.</p>
+  <label>Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn" id="go">Email me a sign-in link</button><button class="btn ghost" id="bk">Back</button></div>`;
+  $('#bk').onclick = loginScreen;
   $('#go').onclick = async () => {
     const email = $('#em').value.trim(); if (!email) return;
     if (await ok(sb.auth.signInWithOtp({email, options: {emailRedirectTo: location.href.split('#')[0]}}))) $('#app').innerHTML = '<div class="card"><h1>Check your email</h1><p class="sub">Open the link we sent to ' + esc(email) + ' on this device.</p></div>';
@@ -94,11 +123,12 @@ async function refresh() {
     sb.from('group_summary').select('*').eq('cycle_id', cyc.id).order('balance', {ascending: false}),
     sb.from('withdrawal_requests').select('*').eq('cycle_id', cyc.id).eq('member_id', me.id).order('created_at', {ascending: false}).limit(1)];
   if (staff) {
-    q.push(sb.from('members').select('id,alias,full_name').eq('group_id', me.group_id).eq('active', true).order('alias'));
+    q.push(sb.from('members').select('id,alias,full_name,phone,role').eq('group_id', me.group_id).eq('active', true).order('alias'));
     q.push(sb.from('withdrawal_requests').select('*').eq('cycle_id', cyc.id).in('status', ['pending', 'approved']).order('created_at'));
+    q.push(sb.from('member_access').select('*'));
   }
   const r = await Promise.all(q);
-  S.st = r[0].data || []; S.grp = r[1].data || []; S.req = (r[2].data || [])[0] || null; S.mem = r[3]?.data || []; S.open = r[4]?.data || [];
+  S.st = r[0].data || []; S.grp = r[1].data || []; S.req = (r[2].data || [])[0] || null; S.mem = r[3]?.data || []; S.open = r[4]?.data || []; S.acc = r[5]?.data || [];
 }
 const bal = () => sum(S.st, x => +x.amount);
 const winOpen = () => { const c = S.cyc, n = Date.now(); return c.withdrawal_opens && n >= +new Date(c.withdrawal_opens) && n <= +new Date(c.withdrawal_closes); };
@@ -149,7 +179,9 @@ const views = {
     return `<div class="card"><h2>Pending withdrawals</h2>${S.open.length ? S.open.map(r => `<div class="row"><div><b>${al(r.member_id)}</b> · ${kes(r.amount)}<div class="sub">${esc(r.payout_name)} · ${esc(r.payout_phone)}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-pay="${r.id}">Paid</button></div>`).join('') : '<div class="sub">None pending.</div>'}</div>
     <div class="card"><h2>Record a contribution</h2><label>Member</label><select id="cm">${mo}</select><label>Amount</label><input id="ca" type="number" inputmode="decimal" step="0.01"><label>Date</label><input id="cd" type="date" value="${new Date().toISOString().slice(0, 10)}"><label>M-Pesa reference</label><input id="cr"><button class="btn" id="cs">Save contribution</button></div>
     <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>
-    <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel"><button class="btn" id="ns">Create and show invite code</button></div>`;
+    <div class="card"><h2>Members</h2>${S.mem.map(m => { const a = S.acc.find(x => x.member_id === m.id) || {}; const lbl = a.locked ? '<span class="pill bad">Locked</span>' : a.has_pin ? '<span class="pill">Active</span>' : a.code_pending ? '<span class="pill warn">Code pending</span>' : '<span class="pill mutp">Not invited</span>'; const live = a.has_pin || a.locked || a.code_pending;
+      return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div>`; }).join('')}</div>
+    <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel" inputmode="tel"><button class="btn" id="ns">Create member and get code</button></div>`;
   }
 };
 function render() {
@@ -162,6 +194,14 @@ function render() {
   $('#so').onclick = () => sb.auth.signOut();
   wire();
 }
+async function issue(id, alias, name) {
+  const r = await call({action: 'issue', member_id: id}); if (r.error) return toast(r.error);
+  const msg = `Hi ${name}, your Like-Minded Folks sign-in: alias ${alias}, one-time code ${r.code} (valid 7 days). Open ${location.href.split('#')[0]} , tap “First time here”, enter your alias, phone number and this code, then choose a 4-digit PIN.`;
+  $('#ov').innerHTML = `<div class="card" style="max-width:420px;width:100%"><h2>Code for ${esc(alias)}</h2><div class="big" style="font-family:'JetBrains Mono',monospace;letter-spacing:.08em;font-size:34px">${esc(r.code)}</div><p class="sub" style="margin:10px 0">Shown once. Share it privately with ${esc(name)}. It expires in 7 days.</p><button class="btn" id="cp">Copy message</button><button class="btn ghost" id="dn">Done</button></div>`;
+  $('#ov').hidden = false;
+  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Message copied'); } catch (e) { prompt('Copy this message:', msg); } };
+  $('#dn').onclick = () => { $('#ov').hidden = true; $('#ov').innerHTML = ''; again(); };
+}
 const again = async () => { await refresh(); render(); };
 function wire() {
   const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
@@ -170,9 +210,14 @@ function wire() {
   on('cs', async () => { if (await ok(sb.from('ledger_entries').insert({cycle_id: S.cyc.id, member_id: $('#cm').value, kind: 'contribution', amount: +$('#ca').value, effective_on: $('#cd').value, reference: $('#cr').value.trim() || null, note: 'Contribution'}), 'Contribution saved')) again(); });
   on('is', async () => { const m = $('#im').value; if (m && await ok(sb.rpc('allocate_interest', {p_cycle: S.cyc.id, p_month: m + '-01', p_total: +$('#it').value}), 'Interest shared')) again(); });
   on('ns', async () => {
-    const {data, error} = await sb.from('members').insert({group_id: S.me.group_id, alias: $('#na').value.trim(), full_name: $('#nf').value.trim(), phone: $('#np').value.trim() || null}).select('invite_code').single();
-    if (error) return toast(error.message);
-    prompt('Give this invite code to the member:', data.invite_code); again();
+    const phone = $('#np').value.trim(), alias = $('#na').value.trim(); if (!alias || !phone) return toast('Alias and phone are required');
+    const {data, error} = await sb.from('members').insert({group_id: S.me.group_id, alias, full_name: $('#nf').value.trim() || alias, phone}).select('id').single();
+    if (error) return toast(error.message); issue(data.id, alias, $('#nf').value.trim() || alias);
+  });
+  document.querySelectorAll('[data-issue]').forEach(b => b.onclick = () => {
+    const m = S.mem.find(x => x.id === b.dataset.issue);
+    if (b.dataset.live && !confirm('Reset ' + m.alias + '? Any current PIN or code will stop working.')) return;
+    issue(m.id, m.alias, m.full_name);
   });
   document.querySelectorAll('[data-pay]').forEach(b => b.onclick = async () => {
     const ref = prompt('M-Pesa reference for the payout:'); if (ref === null) return;
