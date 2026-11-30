@@ -51,6 +51,7 @@ nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;f
 // ── Paste your two values from Supabase > Project Settings > API (anon key only, never service_role) ──
 const SUPABASE_URL = 'https://ornpgjrlakjqctifzggl.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ybnBnanJsYWtqcWN0aWZ6Z2dsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjAxNzEsImV4cCI6MjExMTQzNjE3MX0.n_NI0YxLx3j5C7Uu6oVIILialCx55bIacEqDnzODjjc';
+const AUTH_FUNCTION = 'bright-action';   // the exact name of your Edge Function in Supabase
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = s => document.querySelector(s);
@@ -65,7 +66,7 @@ const ok = async (p, msg) => { const {error} = await p; if (error) { toast(error
 
 // ── Sign-in and joining ──
 async function call(body) {
-  const {data, error} = await sb.functions.invoke('member-auth', {body});
+  const {data, error} = await sb.functions.invoke(AUTH_FUNCTION, {body});
   if (error) { let m = error.message || 'Something went wrong'; try { const r = error.context, j = await r.json(); m = (j.error || j.message || m) + ' (code ' + r.status + ')'; } catch (e) {} return {error: m}; }
   return data;
 }
