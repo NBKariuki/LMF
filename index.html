@@ -40,6 +40,7 @@ nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;f
 .stm tbody tr.cur{background:#0f3322}.stm tbody tr.cur td.mo{color:var(--g)}.stm tbody tr.cur td.cl{color:var(--g)}.stm tfoot td{border-top:1px solid rgba(255,255,255,.14);background:#1d2234;font-weight:600}
 #ov{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,10,16,.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}#ov[hidden]{display:none}
 .pill.bad{background:rgba(252,165,165,.18);border-color:rgba(252,165,165,.5);color:#fecaca}.pill.warn{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.5);color:#fde68a}.pill.mutp{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--t2)}
+#dc .cr{display:flex;gap:8px}#dc .cr select{flex:1.3}#dc .cr input{flex:1}details.card summary{cursor:pointer;font-weight:600}pre.pi{white-space:pre-wrap;font:inherit;color:var(--t2);margin-top:10px}
 </style>
 </head>
 <body>
@@ -113,7 +114,9 @@ async function load() {
   if (!me) return claimScreen();
   const {data: cyc} = await sb.from('cycles').select('*').eq('status', 'active').order('starts_on', {ascending: false}).limit(1).maybeSingle();
   if (!cyc) { $('#app').innerHTML = '<div class="card">No active saving cycle yet.</div>'; return; }
-  S.me = me; S.cyc = cyc; await refresh(); render();
+  S.me = me; S.cyc = cyc;
+  const {data: grp} = await sb.from('groups').select('payment_info').eq('id', me.group_id).maybeSingle(); S.pay = grp?.payment_info || '';
+  await refresh(); render();
 }
 async function refresh() {
   const {me, cyc} = S, staff = me.role !== 'member';
@@ -125,14 +128,51 @@ async function refresh() {
     q.push(sb.from('members').select('id,alias,full_name,phone,role').eq('group_id', me.group_id).eq('active', true).order('alias'));
     q.push(sb.from('withdrawal_requests').select('*').eq('cycle_id', cyc.id).in('status', ['pending', 'approved']).order('created_at'));
     q.push(sb.from('member_access').select('*'));
+    q.push(sb.from('deposit_credits').select('*').eq('cycle_id', cyc.id).order('paid_on', {ascending: false}).order('logged_at', {ascending: false}).limit(1000));
+    const t = new Date(), y = t.getFullYear(), mo = String(t.getMonth() + 1).padStart(2, '0');
+    q.push(sb.from('ledger_entries').select('member_id,amount').eq('cycle_id', cyc.id).gte('effective_on', y + '-' + mo + '-01').lte('effective_on', y + '-' + mo + '-' + String(new Date(y, t.getMonth() + 1, 0).getDate())).or('kind.eq.contribution,reverses_id.not.is.null'));
   }
   const r = await Promise.all(q);
-  S.st = r[0].data || []; S.grp = r[1].data || []; S.req = (r[2].data || [])[0] || null; S.mem = r[3]?.data || []; S.open = r[4]?.data || []; S.acc = r[5]?.data || [];
+  S.st = r[0].data || []; S.grp = r[1].data || []; S.req = (r[2].data || [])[0] || null; S.mem = r[3]?.data || []; S.open = r[4]?.data || []; S.acc = r[5]?.data || []; S.dep = r[6]?.data || []; S.mc = r[7]?.data || [];
 }
 const bal = () => sum(S.st, x => +x.amount);
 const winOpen = () => { const c = S.cyc, n = Date.now(); return c.withdrawal_opens && n >= +new Date(c.withdrawal_opens) && n <= +new Date(c.withdrawal_closes); };
 
 // ── Screens ──
+function homeExtra() {
+  const t = new Date(), ym = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'), min = +S.cyc.min_contribution || 0;
+  const paid = sum(S.st.filter(x => x.effective_on.slice(0, 7) === ym && (x.kind === 'contribution' || x.reverses_id)), x => +x.amount);
+  return `<div class="card"><h2>This month’s contribution</h2><div class="row"><span>Contributed so far</span><b>${kes(paid)}</b></div><div class="row"><span>Suggested minimum</span><b>${kes(min)}</b></div>
+  <div class="sub" style="margin-top:6px">${paid >= min ? 'You’ve reached the suggested minimum. Thank you!' : 'You’re ' + kes(min - paid) + ' short of the suggested minimum. It’s a guide, not a rule.'}</div></div>`
+    + (S.pay ? `<details class="card"><summary>How to deposit</summary><pre class="pi">${esc(S.pay)}</pre></details>` : '');
+}
+const isoWeek = ds => { const d = new Date(ds + 'T00:00:00Z'), n = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - n + 3); const f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 'W' + (1 + Math.round(((d - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7)); };
+function groupDeposits() { const by = new Map(); S.dep.forEach(r => { if (!by.has(r.deposit_id)) by.set(r.deposit_id, {...r, cr: []}); by.get(r.deposit_id).cr.push(r); }); return [...by.values()]; }
+function depositCards() {
+  const n0 = v => Math.round(v).toLocaleString('en-US'), D = groupDeposits(), open = D.filter(d => d.status === 'posted' && !d.etica_date).length, min = +S.cyc.min_contribution || 0, paid = {};
+  S.mc.forEach(x => { paid[x.member_id] = (paid[x.member_id] || 0) + (+x.amount); });
+  const below = S.mem.filter(m => (paid[m.id] || 0) < min), mo = S.mem.map(m => `<option value="${m.id}">${esc(m.alias)}</option>`).join('');
+  const bt = 'class="btn ghost" style="width:auto;padding:8px 10px;margin:0"';
+  return `<div class="card"><h2>Log a deposit</h2><label>Date paid</label><input id="dd" type="date" value="${new Date().toISOString().slice(0, 10)}">
+    <label>Method</label><select id="dm"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option></select><label>Paid by</label><select id="dp">${mo}</select>
+    <label>Total amount</label><input id="da" type="number" inputmode="decimal" step="0.01"><label>M-Pesa code or bank transaction number</label><input id="dr" autocapitalize="characters" autocomplete="off">
+    <label>Credit to</label><div id="dc"></div><button class="btn ghost" id="dx" style="margin:0 0 10px">+ Split with another member</button><label>Notes (optional)</label><input id="dn"><button class="btn" id="ds">Log deposit</button></div>
+  <div class="card"><h2>Recent deposits${open ? ' · ' + open + ' to match' : ''}</h2>${D.slice(0, 25).map(d => `<div class="row"><div><b>${kes(d.amount)}</b> <span class="pill ${d.status === 'reversed' ? 'bad' : d.etica_date ? '' : 'warn'}">${d.status === 'reversed' ? 'Reversed' : d.etica_date ? 'Etica ' + day(d.etica_date) : 'To match'}</span>
+    <div class="sub">${day(d.paid_on)} · ${d.method === 'mpesa' ? 'M-Pesa' : 'Bank'} · ${esc(d.reference)}</div><div class="sub">${d.cr.map(c => esc(c.credit_to) + ' ' + n0(c.credit_amount)).join(', ')}</div></div>
+    ${d.status === 'posted' ? `<div style="display:flex;gap:6px"><button ${bt} data-ed="${d.deposit_id}">Etica date</button><button ${bt} data-rv="${d.deposit_id}">Reverse</button></div>` : ''}</div>`).join('') || '<div class="sub">No deposits logged yet.</div>'}
+    <button class="btn ghost" id="dl">Download deposit log (CSV)</button></div>
+  <div class="card"><h2>Below the suggested minimum this month</h2>${below.length ? below.map(m => `<div class="row"><span>${esc(m.alias)}</span><span class="sub">${kes(paid[m.id] || 0)}</span></div>`).join('') : '<div class="sub">Everyone has reached it.</div>'}</div>`;
+}
+function addCredit(first) {
+  const d = document.createElement('div'); d.className = 'cr';
+  d.innerHTML = `<select>${S.mem.map(m => `<option value="${m.id}">${esc(m.alias)}</option>`).join('')}</select><input type="number" inputmode="decimal" step="0.01" placeholder="${first ? 'Amount (blank = all)' : 'Amount'}">`;
+  if (first) d.querySelector('select').value = $('#dp').value; $('#dc').appendChild(d);
+}
+function exportDeposits() {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"', rows = [['Logged At','Deposit Date','Week','From','Method','Amount','Ref Code','Credit To','Credit Amt','Type','Notes','Status']];
+  groupDeposits().reverse().forEach(d => d.cr.forEach((c, i) => rows.push([i ? '' : d.logged_at.replace('T', ' ').slice(0, 19), d.paid_on, isoWeek(d.paid_on), d.payer || '', d.method === 'mpesa' ? 'MPESA' : 'BANK', i ? '' : d.amount, i ? '' : d.reference, c.credit_to, c.credit_amount, d.cr.length > 1 ? 'SPLIT' : 'SINGLE', i ? '' : (d.notes || ''), d.status === 'posted' ? 'Posted ✓' : 'Reversed'])));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], {type: 'text/csv'})); a.download = 'deposit-log-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
 const views = {
   home() {
     const c = sum(S.st, x => x.kind === 'contribution' ? +x.amount : 0), i = sum(S.st, x => x.kind === 'interest' ? +x.amount : 0), w = -sum(S.st, x => x.kind === 'withdrawal' ? +x.amount : 0);
@@ -149,7 +189,7 @@ const views = {
     const M = []; let run = 0;
     for (let i = sm; i <= Math.max(sm, last); i++) {
       const k = y + '-' + String(i + 1).padStart(2, '0'), o = {i, open: run, top: 0, out: 0, int: 0};
-      S.st.filter(x => x.effective_on.slice(0, 7) === k).forEach(x => { const a = +x.amount; if (x.kind === 'carry_over') o.open += a; else if (x.kind === 'interest') o.int += a; else if (a < 0) o.out -= a; else o.top += a; });
+      S.st.filter(x => x.effective_on.slice(0, 7) === k).forEach(x => { const a = +x.amount; if (x.kind === 'carry_over') o.open += a; else if (x.kind === 'interest') o.int += a; else if (x.reverses_id) o.top += a; else if (a < 0) o.out -= a; else o.top += a; });
       o.close = o.open + o.top - o.out + o.int; run = o.close; M.push(o);
     }
     const T = {top: sum(M, o => o.top), out: sum(M, o => o.out), int: sum(M, o => o.int)}, wd = T.out > 0, cur = M.length - 1;
@@ -176,7 +216,7 @@ const views = {
     const mo = S.mem.map(m => `<option value="${m.id}">${esc(m.alias)} · ${esc(m.full_name)}</option>`).join('');
     const al = id => esc(S.mem.find(m => m.id === id)?.alias || '');
     return `<div class="card"><h2>Pending withdrawals</h2>${S.open.length ? S.open.map(r => `<div class="row"><div><b>${al(r.member_id)}</b> · ${kes(r.amount)}<div class="sub">${esc(r.payout_name)} · ${esc(r.payout_phone)}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-pay="${r.id}">Paid</button></div>`).join('') : '<div class="sub">None pending.</div>'}</div>
-    <div class="card"><h2>Record a contribution</h2><label>Member</label><select id="cm">${mo}</select><label>Amount</label><input id="ca" type="number" inputmode="decimal" step="0.01"><label>Date</label><input id="cd" type="date" value="${new Date().toISOString().slice(0, 10)}"><label>M-Pesa reference</label><input id="cr"><button class="btn" id="cs">Save contribution</button></div>
+    ${depositCards()}
     <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>
     <div class="card"><h2>Members</h2>${S.mem.map(m => { const a = S.acc.find(x => x.member_id === m.id) || {}; const lbl = a.locked ? '<span class="pill bad">Locked</span>' : a.has_pin ? '<span class="pill">Active</span>' : a.code_pending ? '<span class="pill warn">Code pending</span>' : '<span class="pill mutp">Not invited</span>'; const live = a.has_pin || a.locked || a.code_pending;
       return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost" style="width:auto;padding:8px 12px;margin:0" data-edit="${m.id}">Edit</button><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div></div>`; }).join('')}</div>
@@ -189,7 +229,7 @@ function render() {
   const nav = $('#nav'); nav.hidden = false;
   nav.innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
   nav.querySelectorAll('button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
-  $('#app').innerHTML = views[S.tab]() + '<button class="btn ghost" id="so">Sign out</button>';
+  $('#app').innerHTML = views[S.tab]() + (S.tab === 'home' ? homeExtra() : '') + '<button class="btn ghost" id="so">Sign out</button>';
   $('#so').onclick = () => sb.auth.signOut();
   wire();
 }
@@ -206,7 +246,26 @@ function wire() {
   const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
   on('ws', async () => { if (await ok(sb.rpc('request_withdrawal', {p_cycle: S.cyc.id, p_amount: +$('#wa').value, p_phone: $('#wp').value.trim(), p_name: $('#wn').value.trim()}), 'Request saved')) again(); });
   on('wc', async () => { if (await ok(sb.rpc('cancel_withdrawal', {p_cycle: S.cyc.id}), 'Request cancelled')) again(); });
-  on('cs', async () => { if (await ok(sb.from('ledger_entries').insert({cycle_id: S.cyc.id, member_id: $('#cm').value, kind: 'contribution', amount: +$('#ca').value, effective_on: $('#cd').value, reference: $('#cr').value.trim() || null, note: 'Contribution'}), 'Contribution saved')) again(); });
+  if ($('#dc')) { addCredit(true); $('#dp').onchange = () => { const r = document.querySelectorAll('#dc .cr'); if (r.length === 1) r[0].querySelector('select').value = $('#dp').value; }; }
+  on('dx', () => addCredit(false)); on('dl', exportDeposits);
+  on('ds', async () => {
+    const total = +$('#da').value, rows = [...document.querySelectorAll('#dc .cr')].map(r => ({member_id: r.querySelector('select').value, amount: +r.querySelector('input').value}));
+    if (rows.length === 1 && !rows[0].amount) rows[0].amount = total;
+    if (!total || !$('#dr').value.trim()) return toast('Amount and reference are required');
+    const b = $('#ds'); b.disabled = true;
+    const {error} = await sb.rpc('log_deposit', {p_cycle: S.cyc.id, p_paid_on: $('#dd').value, p_payer: $('#dp').value, p_method: $('#dm').value, p_amount: total, p_reference: $('#dr').value.trim(), p_notes: $('#dn').value.trim() || null, p_credits: rows});
+    b.disabled = false; if (error) return toast(error.code === '23505' ? 'That reference has already been logged' : error.message);
+    toast('Deposit logged'); again();
+  });
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = async () => {
+    const d = prompt('Date Etica credited this deposit (YYYY-MM-DD):', new Date().toISOString().slice(0, 10)); if (!d) return;
+    if (!/^\d{4}-\d\d-\d\d$/.test(d)) return toast('Use the format YYYY-MM-DD');
+    if (await ok(sb.rpc('set_etica_date', {p_deposit: b.dataset.ed, p_date: d}), 'Etica date saved')) again();
+  });
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = async () => {
+    const r = prompt('Reason for reversing this deposit:'); if (!r) return;
+    if (await ok(sb.rpc('reverse_deposit', {p_deposit: b.dataset.rv, p_reason: r}), 'Deposit reversed')) again();
+  });
   on('is', async () => { const m = $('#im').value; if (m && await ok(sb.rpc('allocate_interest', {p_cycle: S.cyc.id, p_month: m + '-01', p_total: +$('#it').value}), 'Interest shared')) again(); });
   on('ns', async () => {
     const phone = $('#np').value.trim(), alias = $('#na').value.trim(); if (!alias || !phone) return toast('Alias and phone are required');
