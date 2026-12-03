@@ -27,6 +27,9 @@ input::placeholder{color:rgba(255,255,255,.6)}label{font-size:13px;color:var(--t
 button{font:inherit;cursor:pointer;color:#fff}
 .btn{width:100%;padding:13px;border-radius:14px;border:1px solid rgba(110,231,183,.45);background:linear-gradient(135deg,rgba(16,185,129,.6),rgba(5,150,105,.35));font-weight:600}
 .btn.ghost{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);margin-top:8px}
+.subtabs{display:flex;gap:6px;padding:5px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.subtabs button{flex:1;padding:9px 8px;border:0;border-radius:13px;background:none;font-size:13px;font-weight:600;color:var(--t2)}
+.subtabs button.on{background:rgba(110,231,183,.22);color:#fff;border:1px solid rgba(110,231,183,.35)}
 nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0));max-width:536px;margin:0 auto;display:flex;padding:6px;border-radius:22px;background:rgba(10,24,34,.7);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
 nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;font-size:13px;color:var(--t2)}nav button.on{background:rgba(110,231,183,.2);color:#fff}
 #toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);max-width:90%;padding:10px 16px;border-radius:14px;background:rgba(10,24,34,.95);border:1px solid rgba(255,255,255,.3);display:none;z-index:9;font-size:14px}
@@ -35,8 +38,8 @@ nav button{flex:1;padding:10px 2px;border:0;border-radius:16px;background:none;f
 .stm .sh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}.stm .brand{color:var(--g);font-size:15px}.stm .ttl{font-size:24px;font-weight:700;letter-spacing:-.02em}
 .stm .mc{display:flex;gap:14px;align-items:center;margin:16px;padding:16px;border-radius:16px;background:#0f3322;border:1px solid rgba(34,183,104,.35)}.stm .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:26px}.stm .nm{font-size:22px;font-weight:700}
 .stm .kp{display:grid;grid-template-columns:repeat(3,1fr);margin:0 16px 8px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:#1b2030}.stm .kp>div{padding:14px 6px;text-align:center;display:flex;flex-direction:column;gap:2px;border-right:1px solid rgba(255,255,255,.08)}.stm .kp>div:last-child{border:0}.stm .kp b{font-size:15px;margin-top:4px}
-.stm .lbl{padding:14px 16px 8px;font-weight:600}.stm table{width:100%;border-collapse:collapse;min-width:420px}.stm th{background:#1d2234;color:#8089a0;font-size:10px;font-weight:600;letter-spacing:.04em;text-align:right;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.12)}.stm th:first-child,.stm td.mo{text-align:left}
-.stm td{padding:12px 10px;text-align:right;font-size:12px;color:#9aa3b8}.stm td.mo{font-family:inherit;font-size:14px;font-weight:700;color:#fff}.stm td.cl{color:#fff;font-weight:600}.stm td.out{color:#fca5a5}.stm tbody tr:nth-child(odd){background:#1b2030}
+.stm .lbl{padding:14px 16px 8px;font-weight:600}.stm table{width:100%;border-collapse:collapse;min-width:420px}.stm th{background:#1d2234;color:#8089a0;font-size:10px;font-weight:600;letter-spacing:.04em;text-align:right;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.12)}.stm th:first-child,.stm td.mo,.stm td.dt{text-align:left}
+.stm td{padding:12px 10px;text-align:right;font-size:12px;color:#9aa3b8;white-space:nowrap}.stm td.mo,.stm td.dt{font-family:inherit;font-size:13px;font-weight:700;color:#fff}.stm td.cl{color:#fff;font-weight:600}.stm td.out{color:#fca5a5}.stm tbody tr:nth-child(odd){background:#1b2030}
 .stm tbody tr.cur{background:#0f3322}.stm tbody tr.cur td.mo{color:var(--g)}.stm tbody tr.cur td.cl{color:var(--g)}.stm tfoot td{border-top:1px solid rgba(255,255,255,.14);background:#1d2234;font-weight:600}
 #ov{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,10,16,.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}#ov[hidden]{display:none}
 .pill.bad{background:rgba(252,165,165,.18);border-color:rgba(252,165,165,.5);color:#fecaca}.pill.warn{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.5);color:#fde68a}.pill.mutp{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--t2)}
@@ -60,7 +63,7 @@ const kes = n => 'KES ' + Number(n || 0).toLocaleString('en-KE', {minimumFractio
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
 const day = d => new Date(d + 'T00:00:00').toLocaleDateString('en-KE', {day: '2-digit', month: 'short', year: 'numeric'});
-let S = {tab: 'home'};
+let S = {tab: 'home', adminTab: 'deposits'};
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 4000); }
 const ok = async (p, msg) => { const {error} = await p; if (error) { toast(error.message); return false; } if (msg) toast(msg); return true; };
@@ -173,6 +176,13 @@ function exportDeposits() {
   groupDeposits().reverse().forEach(d => d.cr.forEach((c, i) => rows.push([i ? '' : d.logged_at.replace('T', ' ').slice(0, 19), d.paid_on, isoWeek(d.paid_on), d.payer || '', d.method === 'mpesa' ? 'MPESA' : 'BANK', i ? '' : d.amount, i ? '' : d.reference, c.credit_to, c.credit_amount, d.cr.length > 1 ? 'SPLIT' : 'SINGLE', i ? '' : (d.notes || ''), d.status === 'posted' ? 'Posted ✓' : 'Reversed'])));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], {type: 'text/csv'})); a.download = 'deposit-log-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 }
+function entryLabel(x) {
+  if (x.reverses_id) return 'Reversal';
+  if (x.kind === 'carry_over') return 'Opening / Carry-over';
+  if (x.kind === 'interest') return 'Interest';
+  if (x.kind === 'withdrawal' || +x.amount < 0) return 'Withdrawal';
+  return 'Top-up';
+}
 const views = {
   home() {
     const c = sum(S.st, x => x.kind === 'contribution' ? +x.amount : 0), i = sum(S.st, x => x.kind === 'interest' ? +x.amount : 0), w = -sum(S.st, x => x.kind === 'withdrawal' ? +x.amount : 0);
@@ -194,11 +204,41 @@ const views = {
     }
     const T = {top: sum(M, o => o.top), out: sum(M, o => o.out), int: sum(M, o => o.int)}, wd = T.out > 0, cur = M.length - 1;
     const tr = (o, k) => `<tr class="${k === cur ? 'cur' : ''}"><td class="mo">${MN[o.i]}</td><td class="m">${n2(o.open)}</td><td class="m">${n0(o.top)}</td>${wd ? `<td class="m out">${n0(o.out)}</td>` : ''}<td class="m gr">${n2(o.int)}</td><td class="m cl">${n2(o.close)}</td></tr>`;
+
+    // Chronological ledger rows for detailed table view
+    const asc = [...S.st].sort((a, b) => a.effective_on.localeCompare(b.effective_on) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    let running = 0;
+    const details = asc.map(x => {
+      const amt = +x.amount;
+      running += amt;
+      const isOut = x.kind === 'withdrawal' || amt < 0;
+      const isInt = x.kind === 'interest';
+      return {
+        dt: x.effective_on,
+        lbl: entryLabel(x),
+        ref: x.reference || x.notes || '–',
+        amt,
+        isOut,
+        isInt,
+        bal: running
+      };
+    }).reverse();
+
+    const dtr = r => `<tr>
+      <td class="dt">${day(r.dt)}</td>
+      <td class="m" style="text-align:left;color:#fff">${esc(r.lbl)}</td>
+      <td class="m" style="text-align:left">${esc(r.ref)}</td>
+      <td class="m ${r.isInt ? 'gr' : (r.amt < 0 ? 'out' : 'cl')}">${r.amt >= 0 ? '+' : ''}${n2(r.amt)}</td>
+      ${wd ? `<td class="m out">${r.isOut ? n2(Math.abs(r.amt)) : '–'}</td>` : ''}
+      <td class="m cl">${n2(r.bal)}</td>
+    </tr>`;
+
     return `<div class="stm"><div class="sh"><div><b class="brand">Like-Minded Folks</b><div class="mut">MMF · ETICA UNIT TRUST</div></div><div style="text-align:right"><div class="ttl">Member Statement</div><div class="mut">Year to Date · ${MN[sm].slice(0, 3)} – ${MN[M[cur].i]} ${y}</div></div></div>
     <div class="mc"><div class="ic">${esc(me.icon || me.alias[0])}</div><div><div class="nm">${esc(me.alias)}</div><div class="mut m">Ref 308398M · Etica MMF · ${y}</div></div></div>
     <div class="kp"><div><span class="mut">YTD DEPOSITS</span><span class="mut">KES</span><b class="m">${Math.round(T.top).toLocaleString('en-US')}</b></div><div><span class="mut">YTD INTEREST</span><span class="mut">KES</span><b class="m gr">${n2(T.int)}</b></div><div><span class="mut">CURRENT BALANCE</span><span class="mut">KES</span><b class="m gr">${n2(run)}</b></div></div>
     <div class="mut lbl">MONTHLY BREAKDOWN</div><div style="overflow-x:auto"><table><thead><tr><th>MONTH</th><th>OPENING BAL</th><th>TOP-UPS</th>${wd ? '<th>WITHDRAWN</th>' : ''}<th>INTEREST</th><th>CLOSING BAL</th></tr></thead><tbody>${M.map(tr).join('')}</tbody>
-    <tfoot><tr><td class="mo">Total ${y}</td><td class="m">–</td><td class="m">${n0(T.top)}</td>${wd ? `<td class="m out">${n0(T.out)}</td>` : ''}<td class="m gr">${n2(T.int)}</td><td class="m cl gr">${n2(run)}</td></tr></tfoot></table></div></div>`;
+    <tfoot><tr><td class="mo">Total ${y}</td><td class="m">–</td><td class="m">${n0(T.top)}</td>${wd ? `<td class="m out">${n0(T.out)}</td>` : ''}<td class="m gr">${n2(T.int)}</td><td class="m cl gr">${n2(run)}</td></tr></tfoot></table></div>
+    <div class="mut lbl">STATEMENT DETAILS (${details.length})</div><div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">DATE</th><th style="text-align:left">TYPE</th><th style="text-align:left">REFERENCE</th><th>AMOUNT</th>${wd ? '<th>WITHDRAWN</th>' : ''}<th>BALANCE</th></tr></thead><tbody>${details.length ? details.map(dtr).join('') : '<tr><td colspan="' + (wd ? 6 : 5) + '" style="text-align:center">No ledger entries yet.</td></tr>'}</tbody></table></div></div>`;
   },
   group() {
     return `<div class="card"><h2>Group · ${kes(sum(S.grp, x => +x.balance))}</h2>${S.grp.map(x => `<div class="row"><span>${esc(x.alias)}${x.alias === S.me.alias ? ' <span class="pill">you</span>' : ''}</span><span><b>${kes(x.balance)}</b><span class="sub"> · +${kes(x.interest)}</span></span></div>`).join('')}</div>`;
@@ -215,12 +255,25 @@ const views = {
   staff() {
     const mo = S.mem.map(m => `<option value="${m.id}">${esc(m.alias)} · ${esc(m.full_name)}</option>`).join('');
     const al = id => esc(S.mem.find(m => m.id === id)?.alias || '');
-    return `<div class="card"><h2>Pending withdrawals</h2>${S.open.length ? S.open.map(r => `<div class="row"><div><b>${al(r.member_id)}</b> · ${kes(r.amount)}<div class="sub">${esc(r.payout_name)} · ${esc(r.payout_phone)}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-pay="${r.id}">Paid</button></div>`).join('') : '<div class="sub">None pending.</div>'}</div>
-    ${depositCards()}
-    <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>
-    <div class="card"><h2>Members</h2>${S.mem.map(m => { const a = S.acc.find(x => x.member_id === m.id) || {}; const lbl = a.locked ? '<span class="pill bad">Locked</span>' : a.has_pin ? '<span class="pill">Active</span>' : a.code_pending ? '<span class="pill warn">Code pending</span>' : '<span class="pill mutp">Not invited</span>'; const live = a.has_pin || a.locked || a.code_pending;
-      return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost" style="width:auto;padding:8px 12px;margin:0" data-edit="${m.id}">Edit</button><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div></div>`; }).join('')}</div>
-    <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel" inputmode="tel"><button class="btn" id="ns">Create member and get code</button></div>`;
+    const at = S.adminTab || 'deposits';
+    const subNav = `<div class="subtabs"><button class="${at === 'deposits' ? 'on' : ''}" data-at="deposits">Deposits</button><button class="${at === 'members' ? 'on' : ''}" data-at="members">Members</button><button class="${at === 'tools' ? 'on' : ''}" data-at="tools">Interest &amp; Payouts</button></div>`;
+
+    if (at === 'members') {
+      return subNav + `<div class="card"><h2>Members (${S.mem.length})</h2>${S.mem.map(m => {
+        const a = S.acc.find(x => x.member_id === m.id) || {};
+        const lbl = a.locked ? '<span class="pill bad">Locked</span>' : a.has_pin ? '<span class="pill">Active</span>' : a.code_pending ? '<span class="pill warn">Code pending</span>' : '<span class="pill mutp">Not invited</span>';
+        const live = a.has_pin || a.locked || a.code_pending;
+        return `<div class="row"><div><b>${esc(m.alias)}</b> ${lbl}<div class="sub">${esc(m.full_name)} · ${esc(m.phone || 'no phone')}</div></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost" style="width:auto;padding:8px 12px;margin:0" data-edit="${m.id}">Edit</button><button class="btn" style="width:auto;padding:8px 14px" data-issue="${m.id}" data-live="${live ? 1 : ''}" data-pin="${a.has_pin ? 1 : ''}">${live ? 'Reset' : 'Issue code'}</button></div></div>`;
+      }).join('')}</div>
+      <div class="card"><h2>Add a member</h2><label>Alias</label><input id="na"><label>Full name</label><input id="nf"><label>Phone</label><input id="np" type="tel" inputmode="tel"><button class="btn" id="ns">Create member and get code</button></div>`;
+    }
+
+    if (at === 'tools') {
+      return subNav + `<div class="card"><h2>Pending withdrawals</h2>${S.open.length ? S.open.map(r => `<div class="row"><div><b>${al(r.member_id)}</b> · ${kes(r.amount)}<div class="sub">${esc(r.payout_name)} · ${esc(r.payout_phone)}</div></div><button class="btn" style="width:auto;padding:8px 14px" data-pay="${r.id}">Paid</button></div>`).join('') : '<div class="sub">None pending.</div>'}</div>
+      <div class="card"><h2>Share monthly interest</h2><label>Month</label><input id="im" type="month"><label>Total interest the fund earned</label><input id="it" type="number" inputmode="decimal" step="0.01"><button class="btn" id="is">Allocate to members</button></div>`;
+    }
+
+    return subNav + depositCards();
   }
 };
 function render() {
@@ -244,6 +297,7 @@ async function issue(id, alias, name) {
 const again = async () => { await refresh(); render(); };
 function wire() {
   const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = f; };
+  document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { S.adminTab = b.dataset.at; render(); });
   on('ws', async () => { if (await ok(sb.rpc('request_withdrawal', {p_cycle: S.cyc.id, p_amount: +$('#wa').value, p_phone: $('#wp').value.trim(), p_name: $('#wn').value.trim()}), 'Request saved')) again(); });
   on('wc', async () => { if (await ok(sb.rpc('cancel_withdrawal', {p_cycle: S.cyc.id}), 'Request cancelled')) again(); });
   if ($('#dc')) { addCredit(true); $('#dp').onchange = () => { const r = document.querySelectorAll('#dc .cr'); if (r.length === 1) r[0].querySelector('select').value = $('#dp').value; }; }
